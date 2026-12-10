@@ -58,7 +58,7 @@ For scripting or programmatic use outside of GitHub Actions, use the CLI, Docker
 | `repo`                        | no | | Repository name or GitLab project path.                                   |
 | `branch`                      | no | | Branch name(s). Comma-separated list accepted.                            |
 | `report-uuid`                 | no | | UUID to assign to the scan report; overrides the auto-generated one. Also used with `scan-target: analyze` to identify a previously uploaded report. |
-| `wait`                        | no | | Minutes to poll the backend before giving up. Can be used alongside `ai-analysis` for all scan targets, or with `scan-target: analyze`. Exit `0` = complete, `1` = error/timeout, `2` = still pending. |
+| `wait`                        | no | | Minutes to poll the backend before giving up. Can be used alongside `ai-analysis` for all scan targets, or with `scan-target: analyze`. Exit `0` = complete, `1` = error/timeout or a cancelled/expired analysis, `2` = still pending. |
 | `allow-secret-upload`         | no | | If set, allows encrypted secrets to be uploaded to the n0s1 backend during AI analysis. When omitted, credentials stay local and are injected client-side. |
 
 ### Valid `scan-target` values
@@ -307,7 +307,7 @@ jobs:
           password-key: ${{ secrets.JIRA_TOKEN }}
           n0s1-api-key: ${{ secrets.N0S1_TOKEN }}
           ai-analysis: 'true'
-          wait: '10'    # block up to 10 minutes; exits 0 on complete, 1 on error/timeout
+          wait: '10'    # block up to 10 minutes; exits 0 on complete, 1 on error/timeout/cancelled/expired
           report-file: jira-scan.json
 ```
 
@@ -332,8 +332,13 @@ Alternatively, keep the scan and analysis as separate steps using `scan-target: 
           scan-target: analyze
           n0s1-api-key: ${{ secrets.N0S1_TOKEN }}
           report-file: jira-scan.json
-          wait: '10'    # poll up to 10 minutes; exits 0 on complete, 1 on error/timeout
+          wait: '10'    # poll up to 10 minutes; exits 0 on complete, 1 on error/timeout/cancelled/expired
 ```
+
+**Cancelled and expired analyses** (n0s1 1.2.8+) exit `1`. An analysis is *cancelled* when someone
+stops it from the n0s1 dashboard or with `n0s1 analyze --cancel`, and *expired* when no `analyze`
+run advanced it within the backend's time limit (7 days by default). Neither is restarted by
+`scan-target: analyze`: run a new scan with `ai-analysis: 'true'` to validate the credentials.
 
 ### AI analysis — retry loop (scan and analyze in separate jobs)
 
