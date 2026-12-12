@@ -122,6 +122,30 @@ inputs:
     description: 'GitHub/GitLab repository branch to be scanned'
     required: false
     default: ''
+  clone:
+    description: 'github_scan/gitlab_scan: set to true to clone each repository (latest commit of every branch) into a temporary folder in the runner and scan the clone instead of fetching every file through the API. Much faster for repos with many branches, with no API rate limits. The clone is deleted after each repository. Findings link to the commit and line, and list the branches holding the leaked file version. Requires n0s1 >= 1.2.11.'
+    required: false
+    default: ''
+  path:
+    description: 'local_scan: file or folder to scan. Defaults to the workspace (the repository checked out by actions/checkout).'
+    required: false
+    default: ''
+  git-branches:
+    description: 'local_scan: set to true to also scan the latest commit of every branch of the git repositories in the path, read from git without checking anything out. Check out with fetch-depth: 0 so the other branches are there. Requires n0s1 >= 1.2.11.'
+    required: false
+    default: ''
+  exclude:
+    description: 'local_scan: comma-separated file or folder names to skip, on top of the default excludes (node_modules, dist, .venv, .git/objects, ...).'
+    required: false
+    default: ''
+  no-default-excludes:
+    description: 'local_scan: set to true to also scan the folders skipped by default (node_modules, dist, .git/objects, ...).'
+    required: false
+    default: ''
+  max-items:
+    description: 'Stop after scanning this many items (tickets, pages, messages or files).'
+    required: false
+    default: ''
 runs:
   using: 'docker'
   image: "Dockerfile"

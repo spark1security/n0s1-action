@@ -32,6 +32,35 @@ N0S1_API_KEY="$(printenv 'INPUT_N0S1-API-KEY' | tr -d ' ')"
 REPORT_UUID="$(printenv 'INPUT_REPORT-UUID' | tr -d ' ')"
 WAIT="$(printenv 'INPUT_WAIT' | tr -d ' ')"
 ALLOW_SECRET_UPLOAD="$(printenv 'INPUT_ALLOW-SECRET-UPLOAD')"
+CLONE="$(printenv 'INPUT_CLONE')"
+SCAN_PATH="$(printenv 'INPUT_PATH')"
+GIT_BRANCHES="$(printenv 'INPUT_GIT-BRANCHES')"
+EXCLUDE="$(printenv 'INPUT_EXCLUDE')"
+NO_DEFAULT_EXCLUDES="$(printenv 'INPUT_NO-DEFAULT-EXCLUDES')"
+MAX_ITEMS="$(printenv 'INPUT_MAX-ITEMS' | tr -d ' ')"
+
+# The newer switches take true/yes/1/on; "false" or empty leaves them off.
+is_true() {
+    case "$(echo "$1" | tr '[:upper:]' '[:lower:]' | tr -d ' ')" in
+        true|yes|1|on) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Options that only one kind of scan-target accepts: fail with a clear message
+# instead of n0s1's "unrecognized arguments".
+only_for() {  # only_for <input name> <value> <scan targets...>
+    local input="$1" value="$2"; shift 2
+    [ -z "$value" ] && return 0
+    for target in "$@"; do [ "$SCAN_TARGET" = "$target" ] && return 0; done
+    echo "::error::The '$input' input applies to scan-target: $* (got: $SCAN_TARGET)"
+    exit 1
+}
+only_for clone "$CLONE" github_scan gitlab_scan
+only_for path "$SCAN_PATH" local_scan
+only_for git-branches "$GIT_BRANCHES" local_scan
+only_for exclude "$EXCLUDE" local_scan
+only_for no-default-excludes "$NO_DEFAULT_EXCLUDES" local_scan
 
 ARGS=""
 [ -n "$USER_EMAIL" ]     && ARGS="$ARGS --email $USER_EMAIL"
@@ -63,6 +92,18 @@ ARGS=""
 [ -n "$REPORT_UUID" ]   && ARGS="$ARGS --report-uuid $REPORT_UUID"
 [ -n "$WAIT" ]               && ARGS="$ARGS --wait $WAIT"
 [ -n "$ALLOW_SECRET_UPLOAD" ] && ARGS="$ARGS --allow-secret-upload"
+is_true "$CLONE"               && ARGS="$ARGS --clone"
+if [ "$SCAN_TARGET" = "local_scan" ]; then
+    ARGS="$ARGS --path ${SCAN_PATH:-${GITHUB_WORKSPACE:-.}}"
+    is_true "$GIT_BRANCHES"        && ARGS="$ARGS --git-branches"
+    is_true "$NO_DEFAULT_EXCLUDES" && ARGS="$ARGS --no-default-excludes"
+    IFS=',' read -ra EXCLUDES <<< "$EXCLUDE"
+    for name in "${EXCLUDES[@]}"; do
+        name="$(echo "$name" | tr -d ' ')"
+        [ -n "$name" ] && ARGS="$ARGS --exclude $name"
+    done
+fi
+[ -n "$MAX_ITEMS" ]            && ARGS="$ARGS --max-items $MAX_ITEMS"
 
 LOG_MSG="Running n0s1 with options: n0s1 ${SCAN_TARGET} ${ARGS}"
 if [ -n "$PASSWORD_KEY" ]; then

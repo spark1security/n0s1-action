@@ -57,6 +57,12 @@ For scripting or programmatic use outside of GitHub Actions, use the CLI, Docker
 | `owner`                       | no | | GitHub/GitLab org or group name.                                          |
 | `repo`                        | no | | Repository name or GitLab project path.                                   |
 | `branch`                      | no | | Branch name(s). Comma-separated list accepted.                            |
+| `clone`                       | no | | `true`: `github_scan`/`gitlab_scan` scan a temporary clone (latest commit of every branch) instead of the API. Faster, no rate limits. Requires n0s1 >= 1.2.11. |
+| `path`                        | no | workspace | `local_scan`: file or folder to scan. Defaults to the checked-out repository. |
+| `git-branches`                | no | | `true`: `local_scan` also scans every branch of the git repositories in `path`. Needs `fetch-depth: 0` on checkout. Requires n0s1 >= 1.2.11. |
+| `exclude`                     | no | | `local_scan`: comma-separated file or folder names to skip, on top of the defaults. |
+| `no-default-excludes`         | no | | `true`: `local_scan` also scans `node_modules`, `dist`, `.git/objects` and the other folders skipped by default. |
+| `max-items`                   | no | | Stop after scanning this many items (tickets, pages, messages or files). |
 | `report-uuid`                 | no | | UUID to assign to the scan report; overrides the auto-generated one. Also used with `scan-target: analyze` to identify a previously uploaded report. |
 | `wait`                        | no | | Minutes to poll the backend before giving up. Can be used alongside `ai-analysis` for all scan targets, or with `scan-target: analyze`. Exit `0` = complete, `1` = error/timeout or a cancelled/expired analysis, `2` = still pending. |
 | `allow-secret-upload`         | no | | If set, allows encrypted secrets to be uploaded to the n0s1 backend during AI analysis. When omitted, credentials stay local and are injected client-side. |
@@ -242,6 +248,48 @@ jobs:
           report-file: github-results.sarif
 ```
 
+### GitHub — scan every branch from a clone
+
+```yaml
+name: GitHub Repos Secret Scan (clone)
+on:
+  schedule:
+    - cron: '0 16 * * 1'
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: spark1security/n0s1-action@main
+        with:
+          scan-target: github_scan
+          password-key: ${{ secrets.GH_READ_TOKEN }}
+          owner: myorg
+          clone: true
+          report-file: github-results.json
+```
+
+### This repository — every branch
+
+```yaml
+name: Repository Secret Scan
+on: [push]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # fetch every branch, not only the one being built
+
+      - uses: spark1security/n0s1-action@main
+        with:
+          scan-target: local_scan
+          git-branches: true
+          report-file: repo-results.json
+```
+
 ### GitLab — scan with custom regex patterns
 
 ```yaml
@@ -424,6 +472,19 @@ jobs:
 ### GitHub
 - `branch`: accepts comma-separated list — `main,develop,release`
 - `owner` and `repo` are optional; omitting scans all accessible repos under the authenticated token
+- `clone: true`: clone each repository in the runner (latest commit of every branch, deleted after
+  the scan) and scan the clone instead of fetching every file through the API. Much faster for
+  repos with many branches and free of API rate limits. A file identical on several branches is
+  one finding, linking to the commit and line (`.../blob/<sha>/<path>#L<line>`) and listing the
+  branches. `branch` still applies. Works for GitLab too.
+
+### Local filesystem
+- `path` defaults to the workspace, so after `actions/checkout` the repository itself is scanned.
+- `git-branches: true` also scans the latest commit of every branch, read from git without
+  checking anything out. `actions/checkout` fetches only the current branch by default: set
+  `fetch-depth: 0` so the other branches are there.
+- `exclude: build,fixtures` skips more folders; `no-default-excludes: true` scans the default
+  excludes (`node_modules`, `dist`, `.git/objects`, ...) too.
 
 ### GitLab
 - `platform-url`: full URL — `https://gitlab.com` or self-hosted URL
