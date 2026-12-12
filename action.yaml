@@ -134,6 +134,10 @@ inputs:
     description: 'local_scan: set to true to also scan the latest commit of every branch of the git repositories in the path, read from git without checking anything out. Check out with fetch-depth: 0 so the other branches are there. Requires n0s1 >= 1.2.11.'
     required: false
     default: ''
+  git-history:
+    description: 'local_scan, or github_scan/gitlab_scan with clone: set to true to also scan every older file version in the git history of the branches, so a secret committed and deleted later is found. Findings name the commit that added the file version. local_scan implies git-branches and needs fetch-depth: 0 on checkout; with clone, the whole history is cloned. Requires n0s1 >= 1.2.11.'
+    required: false
+    default: ''
   exclude:
     description: 'local_scan: comma-separated file or folder names to skip, on top of the default excludes (node_modules, dist, .venv, .git/objects, ...).'
     required: false

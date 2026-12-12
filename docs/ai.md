@@ -60,6 +60,7 @@ For scripting or programmatic use outside of GitHub Actions, use the CLI, Docker
 | `clone`                       | no | | `true`: `github_scan`/`gitlab_scan` scan a temporary clone (latest commit of every branch) instead of the API. Faster, no rate limits. Requires n0s1 >= 1.2.11. |
 | `path`                        | no | workspace | `local_scan`: file or folder to scan. Defaults to the checked-out repository. |
 | `git-branches`                | no | | `true`: `local_scan` also scans every branch of the git repositories in `path`. Needs `fetch-depth: 0` on checkout. Requires n0s1 >= 1.2.11. |
+| `git-history`                 | no | | `true`: also scan every older file version in the git history (a secret committed and deleted later). `local_scan` (implies `git-branches`, needs `fetch-depth: 0`) or `github_scan`/`gitlab_scan` with `clone: true`. Requires n0s1 >= 1.2.11. |
 | `exclude`                     | no | | `local_scan`: comma-separated file or folder names to skip, on top of the defaults. |
 | `no-default-excludes`         | no | | `true`: `local_scan` also scans `node_modules`, `dist`, `.git/objects` and the other folders skipped by default. |
 | `max-items`                   | no | | Stop after scanning this many items (tickets, pages, messages or files). |
@@ -286,7 +287,7 @@ jobs:
       - uses: spark1security/n0s1-action@main
         with:
           scan-target: local_scan
-          git-branches: true
+          git-branches: true      # or git-history: true to also scan deleted secrets
           report-file: repo-results.json
 ```
 
@@ -477,12 +478,16 @@ jobs:
   repos with many branches and free of API rate limits. A file identical on several branches is
   one finding, linking to the commit and line (`.../blob/<sha>/<path>#L<line>`) and listing the
   branches. `branch` still applies. Works for GitLab too.
+- `git-history: true` with `clone: true`: clone the whole history and also scan every older file
+  version (a secret committed and deleted later), reported at the commit that added it.
 
 ### Local filesystem
 - `path` defaults to the workspace, so after `actions/checkout` the repository itself is scanned.
 - `git-branches: true` also scans the latest commit of every branch, read from git without
   checking anything out. `actions/checkout` fetches only the current branch by default: set
   `fetch-depth: 0` so the other branches are there.
+- `git-history: true` also scans every older file version in the history of those branches (and
+  implies `git-branches`): `fetch-depth: 0` fetches the whole history too.
 - `exclude: build,fixtures` skips more folders; `no-default-excludes: true` scans the default
   excludes (`node_modules`, `dist`, `.git/objects`, ...) too.
 

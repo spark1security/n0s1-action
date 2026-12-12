@@ -35,6 +35,7 @@ ALLOW_SECRET_UPLOAD="$(printenv 'INPUT_ALLOW-SECRET-UPLOAD')"
 CLONE="$(printenv 'INPUT_CLONE')"
 SCAN_PATH="$(printenv 'INPUT_PATH')"
 GIT_BRANCHES="$(printenv 'INPUT_GIT-BRANCHES')"
+GIT_HISTORY="$(printenv 'INPUT_GIT-HISTORY')"
 EXCLUDE="$(printenv 'INPUT_EXCLUDE')"
 NO_DEFAULT_EXCLUDES="$(printenv 'INPUT_NO-DEFAULT-EXCLUDES')"
 MAX_ITEMS="$(printenv 'INPUT_MAX-ITEMS' | tr -d ' ')"
@@ -59,6 +60,11 @@ only_for() {  # only_for <input name> <value> <scan targets...>
 only_for clone "$CLONE" github_scan gitlab_scan
 only_for path "$SCAN_PATH" local_scan
 only_for git-branches "$GIT_BRANCHES" local_scan
+only_for git-history "$GIT_HISTORY" local_scan github_scan gitlab_scan
+if [ "$SCAN_TARGET" != "local_scan" ] && is_true "$GIT_HISTORY" && ! is_true "$CLONE"; then
+    echo "::error::The 'git-history' input needs 'clone: true' for scan-target: $SCAN_TARGET (the history is read from a clone)"
+    exit 1
+fi
 only_for exclude "$EXCLUDE" local_scan
 only_for no-default-excludes "$NO_DEFAULT_EXCLUDES" local_scan
 
@@ -93,6 +99,7 @@ ARGS=""
 [ -n "$WAIT" ]               && ARGS="$ARGS --wait $WAIT"
 [ -n "$ALLOW_SECRET_UPLOAD" ] && ARGS="$ARGS --allow-secret-upload"
 is_true "$CLONE"               && ARGS="$ARGS --clone"
+is_true "$GIT_HISTORY"         && ARGS="$ARGS --git-history"
 if [ "$SCAN_TARGET" = "local_scan" ]; then
     ARGS="$ARGS --path ${SCAN_PATH:-${GITHUB_WORKSPACE:-.}}"
     is_true "$GIT_BRANCHES"        && ARGS="$ARGS --git-branches"

@@ -223,7 +223,9 @@ jobs:
 `local_scan` scans the checked-out repository by default (set `path` to scan another folder).
 With `git-branches: true` it also scans the latest commit of every branch, read from git without
 checking anything out; `fetch-depth: 0` makes `actions/checkout` fetch the other branches.
-Requires n0s1 >= 1.2.11.
+Set `git-history: 'true'` instead to also scan every older file version in the history (a secret
+committed and deleted later); `fetch-depth: 0` fetches the whole history too. With `clone: 'true'`,
+`github_scan`/`gitlab_scan` accept `git-history` as well. Requires n0s1 >= 1.2.11.
 ```yaml
 name: repo_branches_secret_scanning
 on: [push]
