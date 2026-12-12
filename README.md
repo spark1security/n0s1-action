@@ -196,6 +196,54 @@ jobs:
 ```
 
 
+#### Example: Scan every branch of GitHub repos from a clone
+With `clone: true`, each repository is cloned in the runner (latest commit of every branch) and
+scanned locally instead of file by file through the GitHub API: much faster for repos with many
+branches, and no API rate limits. The clone is deleted after each repository. Works for
+`gitlab_scan` too. Requires n0s1 >= 1.2.11.
+```yaml
+name: github_branches_secret_scanning
+on:
+  schedule:
+    - cron: "0 16 * * 1"
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: spark1security/n0s1-action@main
+        with:
+          scan-target: 'github_scan'
+          password-key: ${{ secrets.GH_READ_TOKEN }}
+          owner: 'myorg'
+          clone: 'true'
+          report-file: 'github-results.json'
+```
+
+#### Example: Scan every branch of this repository
+`local_scan` scans the checked-out repository by default (set `path` to scan another folder).
+With `git-branches: true` it also scans the latest commit of every branch, read from git without
+checking anything out; `fetch-depth: 0` makes `actions/checkout` fetch the other branches.
+Set `git-history: 'true'` instead to also scan every older file version in the history (a secret
+committed and deleted later); `fetch-depth: 0` fetches the whole history too. With `clone: 'true'`,
+`github_scan`/`gitlab_scan` accept `git-history` as well. Requires n0s1 >= 1.2.11.
+```yaml
+name: repo_branches_secret_scanning
+on: [push]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: spark1security/n0s1-action@main
+        with:
+          scan-target: 'local_scan'
+          git-branches: 'true'
+          exclude: 'fixtures,testdata'
+          report-file: 'repo-results.json'
+```
+
 ## Community
 
 n0s1 is a [Spark 1](https://spark1.us) open source project.  
